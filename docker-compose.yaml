@@ -1,0 +1,98 @@
+services:
+    minio:
+        image: minio/minio:latest
+        container_name: minio
+        environment:
+            MINIO_ROOT_USER: minioadmin
+            MINIO_ROOT_PASSWORD: minioadmin
+        volumes:
+            - minio-data:/data
+        command: server /data --console-address ":9001"
+        ports:
+            - "9000:9000"
+            - "9001:9001"
+
+    minio-init:
+        image: minio/mc:latest
+        depends_on:
+            - minio
+        entrypoint: ["sh","-c","mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD --api S3v4; mc mb --ignore-existing local/mimir-bucket; echo 'mimir-bucket created'"]
+        environment:
+            MINIO_ROOT_USER: minioadmin
+            MINIO_ROOT_PASSWORD: minioadmin
+        ports:
+            - "9002:9000"
+
+    mimir:
+        image: grafana/mimir:latest
+        container_name: mimir
+        # run mimir directly with explicit args (avoid sh -c wrapper)
+        command: ["--config.file=/etc/mimir/config.yaml"]
+        volumes:
+            - ./mimir:/etc/mimir:ro
+        ports:
+            - "9009:9009"
+            - "8080:8080"
+        environment:
+            MINIO_ROOT_USER: minioadmin
+            MINIO_ROOT_PASSWORD: minioadmin
+            S3_FORCE_PATH_STYLE: "true"
+        depends_on:
+            - minio
+        networks:
+            - default
+
+    alloy:
+        image: grafana/alloy:latest
+        container_name: alloy
+        volumes:
+            - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+        command:
+          - run
+          - /etc/alloy/config.alloy
+          - --server.http.listen-addr=:12345
+        ports:
+            - "12346:12345"
+        depends_on:
+            - mimir
+            - loki
+        networks:
+            - default
+
+    loki:
+        image: grafana/loki:latest
+        container_name: loki
+        volumes:
+            - ./loki/config.yaml:/etc/loki/local-config.yaml:ro
+            - loki-data:/loki
+        command: -config.file=/etc/loki/local-config.yaml
+        ports:
+            - "3100:3100"
+        networks:
+            - default
+
+    grafana:
+        image: grafana/grafana:latest
+        container_name: grafana
+        environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: admin
+            GF_USERS_ALLOW_SIGN_UP: "false"
+            GF_LOG_LEVEL: debug
+        volumes:
+            - ./grafana/provisioning:/etc/grafana/provisioning:ro
+        ports:
+            - "3000:3000"
+        depends_on:
+            - mimir
+            - loki
+        networks:
+            - default
+
+volumes:
+    minio-data:
+    loki-data:
+
+networks:
+    default:
+
