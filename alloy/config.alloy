@@ -14,3 +14,28 @@ prometheus.scrape "self_exporter" {
   targets = prometheus.exporter.self.self.targets
   forward_to = [prometheus.remote_write.default.receiver]
 }
+
+
+prometheus.exporter.blackbox "blackbox" {
+  config_file = "/etc/alloy/blackbox_modules.yml"
+  target {
+    name = "nginxprobe"
+    address = "http://nginxtest.k8s.internal:80"
+    module = "http_2xx"
+  }
+
+  target {
+    name = "local-tcp-probe"
+    address = "exp-server:8082"
+    module = "tcp_connect"
+  }
+}
+
+prometheus.scrape "blackbox_scrape" {
+  targets = prometheus.exporter.blackbox.blackbox.targets
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+livedebugging {
+  enabled = true
+}

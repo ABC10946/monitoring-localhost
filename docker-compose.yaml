@@ -46,7 +46,7 @@ services:
         image: grafana/alloy:latest
         container_name: alloy
         volumes:
-            - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+            - ./alloy/:/etc/alloy
         command:
           - run
           - /etc/alloy/config.alloy
@@ -81,6 +81,7 @@ services:
             GF_LOG_LEVEL: debug
         volumes:
             - ./grafana/provisioning:/etc/grafana/provisioning:ro
+            - grafana-data:/var/lib/grafana
         ports:
             - "3000:3000"
         depends_on:
@@ -88,10 +89,17 @@ services:
             - loki
         networks:
             - default
+    exp-server:
+        build:
+            context: ./exp-server
+        container_name: exp-server
+        ports:
+            - "8082:8082"
 
 volumes:
     minio-data:
     loki-data:
+    grafana-data:
 
 networks:
     default:
